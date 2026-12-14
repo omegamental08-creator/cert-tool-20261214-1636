@@ -96,8 +96,7 @@
   <fieldset>
     <legend>1. 导入表格</legend>
     <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt">
-    <div id="fileName">尚未导入，可先用内置示例试排。</div>
-    <button id="demo" style="margin-top:8px">载入示例数据</button>
+    <div id="fileName">尚未导入表格。导入后，下面的列会从表头实时读出来。</div>
   </fieldset>
 
   <fieldset>
@@ -253,17 +252,6 @@ document.getElementById('file').onchange = e=>{
   else fr.readAsArrayBuffer(f);
 };
 
-document.getElementById('demo').onclick = ()=>{
-  const demo = [
-    ['姓名','学院','专业班级','时长'],
-    ['张三','A学院','24级1班','56h'],
-    ['李四','B学院','25级3班','40h'],
-    ['王五','C学院','24级2班','24.5h'],
-    ['赵六','D学院','23级8班','38h'],
-  ];
-  document.getElementById('fileName').textContent='正在使用示例数据（4 人）';
-  loadMatrix(demo);
-};
 
 // ---------------- 列勾选 ----------------
 function renderCols(){
@@ -284,6 +272,19 @@ function renderCols(){
   });
 }
 
+// 空白状态：没有导入表格之前，不制造任何假数据
+function renderEmptyState(){
+  const pagesEl = document.getElementById('pages');
+  pagesEl.innerHTML = '';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#fff;border:1px dashed #cfd4dc;border-radius:10px;padding:36px 28px;text-align:center;color:#666;font-size:14px;line-height:2;max-width:520px';
+  box.innerHTML = '还没有导入表格<br>① 选择 .xlsx / .xls / .csv 文件　② 勾选要输出的列<br>③ 改主标题、副标题、署名　④ 点生成 PDF（打印 → 另存为 PDF）';
+  pagesEl.appendChild(box);
+  document.getElementById('pageInfo').textContent = '等待导入表格';
+  document.getElementById('cols').innerHTML = '<div class="small">导入表格后，这里会出现从表头读到的列。</div>';
+  document.getElementById('readInfo').textContent = '列名实时取自导入表格的表头行，改上面的行号会立刻重读。';
+}
+
 // ---------------- 文字宽度估算（宋体：中文 1em，ASCII 0.5em） ----------------
 function emLen(s){
   let n=0;
@@ -297,6 +298,7 @@ function emLen(s){
 function render(){
   const pagesEl = document.getElementById('pages');
   pagesEl.innerHTML='';
+  if(!state.rows.length && !state.headers.length){ renderEmptyState(); return; }
   const picked = state.picked.length? state.picked : state.headers.map((_,i)=>i);
   const showHead = document.getElementById('showHead').checked;
   const fsVal    = parseFloat(document.getElementById('fs').value)||9;
@@ -414,8 +416,8 @@ function render(){
 });
 document.getElementById('print').onclick = ()=>window.print();
 
-// 默认载入示例，方便直接看效果
-document.getElementById('demo').click();
+// 不做任何默认数据：列名只从导入的表格里实时读取
+renderEmptyState();
 </script>
 
 <script src="vendor/xlsx.full.min.js"></script>
