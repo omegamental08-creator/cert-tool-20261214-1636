@@ -65,12 +65,12 @@
     transform-origin:top center;
   }
   .ttl{position:absolute;left:0;right:0;top:63.5pt;text-align:center;font-size:12pt;line-height:12pt}
-  .sub{position:absolute;left:35.3pt;width:136.7pt;font-size:9pt;line-height:13.3pt}
+  .sub{position:absolute;left:36.65mm;width:136.7mm;font-size:9pt;line-height:13.3pt}
   .sub{top:79.6pt}
-  .tbl{position:absolute;left:35.3pt;top:116.7pt;width:136.7pt}
+  .tbl{position:absolute;left:36.65mm;top:116.7pt;width:136.7mm}
   .tr{display:grid;align-items:center;height:14.15pt;font-size:9pt}
   .tr>div{text-align:center;white-space:nowrap;overflow:hidden}
-  .foot{position:absolute;right:107.5pt;font-size:9pt;line-height:12pt;text-align:right}
+  .foot{position:absolute;right:36.65mm;font-size:9pt;line-height:12pt;text-align:right}
   .foot.f1{top:736pt}
   .foot.f2{top:761pt}
 
@@ -81,7 +81,7 @@
     #panel,#zoomBar{display:none}
     #stage{padding:0;height:auto;overflow:visible}
     #pages{gap:0}
-    .page{box-shadow:none;margin:0}
+    .page{box-shadow:none !important;margin:0 !important;transform:none !important}
     .page{break-after:page;page-break-after:always}
     .page:last-child{break-after:auto;page-break-after:auto}
   }
@@ -315,9 +315,10 @@ function render(){
   });
   const sumW = cols.reduce((a,c)=>a+c.w,0) || 1;
   const gapTotal = GAP * Math.max(0, cols.length-1);
-  const contentPt = CONTENT_W * 72/25.4;               // mm -> pt
-  const avail = contentPt - gapTotal;
-  const fr = cols.map(c=>`${(c.w/sumW*100).toFixed(3)}fr`).join(' ');
+    const contentPt = CONTENT_W * 72/25.4;               // mm -> pt
+    const avail = contentPt - gapTotal;
+    const fr = cols.map(c=>`${(c.w/sumW*100).toFixed(3)}fr`).join(' ');
+    const colPt = cols.map(c=>(c.w/sumW) * avail);   // 每列可用宽度（pt）
 
   const rows = state.rows;
   const headRows = showHead?1:0;
@@ -371,7 +372,8 @@ function render(){
     if(showHead){
       cols.forEach(c=>{
         const cell=document.createElement('div');
-        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${fsVal}pt;font-weight:700;-webkit-text-stroke:${boldW}pt currentColor;`;
+        const cfs = Math.max(6, Math.min(fsVal, (colPt[cols.indexOf(c)] - 2) / Math.max(1, emLen(c.head))));
+        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${cfs.toFixed(1)}pt;font-weight:700;-webkit-text-stroke:${boldW}pt currentColor;`;
         cell.textContent=c.head; inner.appendChild(cell);
       });
     }
@@ -380,7 +382,8 @@ function render(){
       cols.forEach(c=>{
         const cell=document.createElement('div');
         const txt = rows[i][c.idx] || '';
-        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${fsVal}pt;white-space:nowrap;overflow:hidden;${boldCss}`;
+        const cfs = Math.max(6, Math.min(fsVal, (colPt[cols.indexOf(c)] - 2) / Math.max(1, emLen(txt))));
+        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${cfs.toFixed(1)}pt;white-space:nowrap;${boldCss}`;
         cell.textContent=txt; inner.appendChild(cell);
       });
     }
