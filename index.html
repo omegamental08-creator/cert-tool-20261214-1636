@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>证明材料生成器</title>
+<style>
+  :root{
+    --ink:#111;
+    --paper:#fff;
+    --ui-bg:#f5f6f8;
+    --ui-line:#dcdfe4;
+    --accent:#2f6fed;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    background:var(--ui-bg); color:#222; display:flex; min-height:100vh;
+  }
+
+  /* ---------- 左侧控制区 ---------- */
+  #panel{
+    width:330px; flex:0 0 330px; background:#fff; border-right:1px solid var(--ui-line);
+    padding:16px 16px 40px; overflow:auto; height:100vh;
+  }
+  h1{font-size:16px;margin:0 0 4px}
+  .hint{font-size:12px;color:#777;line-height:1.6;margin:0 0 14px}
+  fieldset{border:1px solid var(--ui-line);border-radius:8px;padding:10px 12px 14px;margin:0 0 14px}
+  legend{font-size:12px;color:#666;padding:0 4px}
+  label{display:block;font-size:12px;color:#555;margin:8px 0 4px}
+  input[type=text],input[type=number],textarea,select{
+    width:100%;padding:6px 8px;border:1px solid var(--ui-line);border-radius:6px;font-size:13px;
+    font-family:inherit;background:#fff;
+  }
+  textarea{resize:vertical;min-height:56px;line-height:1.5}
+  .row2{display:flex;gap:8px}
+  .row2>div{flex:1}
+  button{
+    font-family:inherit;font-size:13px;padding:8px 12px;border-radius:6px;border:1px solid var(--ui-line);
+    background:#fff;cursor:pointer;
+  }
+  button:hover{background:#f0f3f8}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.primary:hover{background:#255fd8}
+  .cols{max-height:230px;overflow:auto;border:1px dashed var(--ui-line);border-radius:6px;padding:8px}
+  .cols label{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:13px;color:#333;cursor:pointer}
+  .cols input{width:auto;margin:0}
+  .sw{display:flex;align-items:center;gap:8px;font-size:13px;color:#333;margin:10px 0 0}
+  .sw input{width:auto}
+  .small{font-size:11.5px;color:#888;line-height:1.5;margin-top:8px}
+  #fileName{font-size:12px;color:#555;margin-top:6px;word-break:break-all}
+
+  /* ---------- 右侧预览区 ---------- */
+  #stage{flex:1;overflow:auto;padding:24px;height:100vh}
+  #zoomBar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;
+    background:var(--ui-bg);padding:0 0 12px;font-size:12px;color:#666}
+  #pages{display:flex;flex-direction:column;align-items:center;gap:18px}
+
+  /* ---------- 纸张 ---------- */
+  .page{
+    width:210mm;height:297mm;background:var(--paper);position:relative;
+    box-shadow:0 2px 12px rgba(0,0,0,.16);
+    font-family:"SimSun","宋体",serif;color:var(--ink);
+    transform-origin:top center;
+  }
+  .ttl{position:absolute;left:0;right:0;top:63.5pt;text-align:center;font-size:12pt;line-height:12pt}
+  .sub{position:absolute;left:35.3pt;width:136.7pt;font-size:9pt;line-height:13.3pt}
+  .sub{top:79.6pt}
+  .tbl{position:absolute;left:35.3pt;top:116.7pt;width:136.7pt}
+  .tr{display:grid;align-items:center;height:14.15pt;font-size:9pt}
+  .tr>div{text-align:center;white-space:nowrap;overflow:hidden}
+  .foot{position:absolute;right:107.5pt;font-size:9pt;line-height:12pt;text-align:right}
+  .foot.f1{top:736pt}
+  .foot.f2{top:761pt}
+
+  /* ---------- 打印 ---------- */
+  @page{size:A4;margin:0}
+  @media print{
+    body{background:#fff;display:block}
+    #panel,#zoomBar{display:none}
+    #stage{padding:0;height:auto;overflow:visible}
+    #pages{gap:0}
+    .page{box-shadow:none;margin:0}
+    .page{break-after:page;page-break-after:always}
+    .page:last-child{break-after:auto;page-break-after:auto}
+  }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <h1>证明材料生成器</h1>
+  <p class="hint">导入表格 → 选列 → 改文字 → 打印（另存为 PDF）。全程在本机浏览器里跑，文件不上传。</p>
+
+  <fieldset>
+    <legend>1. 导入表格</legend>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt">
+    <div id="fileName">尚未导入，可先用内置示例试排。</div>
+    <button id="demo" style="margin-top:8px">载入示例数据</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. 选择要输出的列</legend>
+    <div class="row2">
+      <div><label>表头所在行</label><input type="number" id="headRow" value="1" min="1" step="1"></div>
+      <div><label>数据起始行（自动）</label><input type="number" id="dataRow" value="2" min="1" step="1"></div>
+    </div>
+    <div class="cols" id="cols"><div class="small">导入表格后出现列的勾选。</div></div>
+    <label class="sw"><input type="checkbox" id="showHead"> 显示表头（默认隐去）</label>
+    <div class="small" id="readInfo">列名实时取自表格里指定那一行；改上面的行号，下面的列会立刻重读。</div>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. 文字</legend>
+    <label>主标题</label>
+    <input type="text" id="title" value="XX学院材料证明">
+    <label>副标题（可多行，换行分段）</label>
+    <textarea id="subtitle">兹证明，以下同学于2026年暑假参加XX学院组织的“三下乡”活动。
+特此证明。</textarea>
+    <label>名单提示行（留空则不显示）</label>
+    <input type="text" id="listline" value="名单如下">
+    <div class="row2">
+      <div><label>右上角署名单位</label><input type="text" id="org" value="共青团XX学院委员会"></div>
+    </div>
+    <div class="row2">
+      <div><label>日期</label><input type="text" id="date" value="二〇二六年十二月"></div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. 排版</legend>
+    <div class="row2">
+      <div><label>正文字号 (pt)</label><input type="number" id="fs" value="9" min="6" max="16" step="0.5"></div>
+      <div><label>标题字号 (pt)</label><input type="number" id="tfs" value="12" min="8" max="24" step="0.5"></div>
+    </div>
+    <label>加粗强度 (0–0.2，0 为不加粗)</label>
+    <input type="number" id="bold" value="0.06" min="0" max="0.2" step="0.01">
+    <label class="sw"><input type="checkbox" id="allBold" checked> 全部加粗（标题/正文/名单/署名）</label>
+    <div class="small">表格列宽按内容长度自动分配，列与列之间留固定空隙，整体居中。</div>
+  </fieldset>
+
+  <button class="primary" id="print" style="width:100%">生成 PDF（打印 → 另存为 PDF）</button>
+  <div class="small">打印对话框里纸张选 A4、边距选「无」、勾选「背景图形」可不留白边。</div>
+</div>
+
+<div id="stage">
+  <div id="zoomBar">
+    <span>预览缩放</span>
+    <button id="zoomOut">−</button><span id="zoomVal">62%</span><button id="zoomIn">+</button>
+    <span style="margin-left:auto" id="pageInfo"></span>
+  </div>
+  <div id="pages"></div>
+</div>
+
+<script>
+// ---------------- 常量：与排版需求对齐（单位 pt） ----------------
+const CONTENT_LEFT = 35.3;   // mm
+const CONTENT_W    = 136.7;  // mm
+const ROW_PITCH    = 14.15;  // pt
+const GAP          = 7.5;    // pt，列间空隙
+const TABLE_TOP    = 116.7;  // pt
+const BOTTOM_LIMIT = 690;    // pt
+const ROWS_PER_PAGE = Math.floor((BOTTOM_LIMIT - TABLE_TOP) / ROW_PITCH); // 40
+
+// ---------------- 状态 ----------------
+const state = {
+  raw: [],           // 原始二维表（含表头行）
+  headers: [],       // 原始表头
+  rows: [],          // 数据行（不含表头）
+  picked: [],        // 选中列索引
+  weights: [],       // 列宽权重
+};
+
+// ---------------- 缩放 ----------------
+let zoom = 0.62;
+function applyZoom(){
+  document.querySelectorAll('.page').forEach(p=>{
+    p.style.transform = `scale(${zoom})`;
+    p.style.marginBottom = `${(zoom-1)*297}mm`;
+  });
+  document.getElementById('zoomVal').textContent = Math.round(zoom*100)+'%';
+}
+document.getElementById('zoomIn').onclick = ()=>{ zoom=Math.min(1.4,zoom+0.06); applyZoom(); };
+document.getElementById('zoomOut').onclick= ()=>{ zoom=Math.max(0.3,zoom-0.06); applyZoom(); };
+
+// ---------------- 读表格 ----------------
+function parseCSV(text){
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; }
+      else cell+=c;
+    }else{
+      if(c==='"') q=true;
+      else if(c===','){ row.push(cell); cell=''; }
+      else if(c==='\n'){ row.push(cell); rows.push(row); row=[]; cell=''; }
+      else if(c==='\r'){ /* skip */ }
+      else cell+=c;
+    }
+  }
+  if(cell!==''||row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+
+function loadMatrix(matrix){
+  matrix = matrix.filter(r=>r && r.some(v=>String(v??'').trim()!==''));
+  if(!matrix.length){ alert('表格是空的'); return; }
+  state.raw = matrix;
+  document.getElementById('headRow').value = 1;
+  document.getElementById('dataRow').value = 2;
+  rebuildFromRaw();
+}
+
+// 按「表头所在行」实时重读列名与数据
+function rebuildFromRaw(){
+  if(!state.raw.length) return;
+  const hr = Math.max(1, Math.min(state.raw.length, parseInt(document.getElementById('headRow').value)||1));
+  const dr = Math.max(hr+1, parseInt(document.getElementById('dataRow').value)||hr+1);
+  document.getElementById('headRow').value = hr;
+  document.getElementById('dataRow').value = dr;
+
+  const maxCols = state.raw.reduce((m,r)=>Math.max(m,(r||[]).length),0);
+  const hdr = state.raw[hr-1] || [];
+  state.headers = Array.from({length:maxCols},(_,i)=>{
+    const h = String(hdr[i] ?? '').trim();
+    return h || `第${i+1}列`;
+  });
+  state.rows = state.raw.slice(dr-1).map(r=>state.headers.map((_,i)=>String(r?.[i] ?? '').trim()));
+  state.picked = state.headers.map((_,i)=>i);   // 默认全选
+
+  const info = document.getElementById('readInfo');
+  if(info) info.textContent = `已读取 ${state.headers.length} 列、${state.rows.length} 行数据（表头第 ${hr} 行，数据从第 ${dr} 行起）。`;
+  renderCols(); render();
+}
+
+document.getElementById('file').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  document.getElementById('fileName').textContent = `已导入：${f.name}（${(f.size/1024).toFixed(1)} KB）`;
+  const ext = f.name.split('.').pop().toLowerCase();
+  const fr = new FileReader();
+  fr.onload = ev=>{
+    if(ext==='csv'||ext==='txt'){
+      loadMatrix(parseCSV(ev.target.result));
+    }else{
+      if(typeof XLSX==='undefined'){ alert('解析 xlsx 需要联网加载 SheetJS，请检查网络后重试，或另存为 CSV 再导入。'); return; }
+      const wb = XLSX.read(ev.target.result,{type:'array'});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      loadMatrix(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}));
+    }
+  };
+  if(ext==='csv'||ext==='txt') fr.readAsText(f,'utf-8');
+  else fr.readAsArrayBuffer(f);
+};
+
+document.getElementById('demo').onclick = ()=>{
+  const demo = [
+    ['姓名','学院','专业班级','时长'],
+    ['张三','A学院','24级1班','56h'],
+    ['李四','B学院','25级3班','40h'],
+    ['王五','C学院','24级2班','24.5h'],
+    ['赵六','D学院','23级8班','38h'],
+  ];
+  document.getElementById('fileName').textContent='正在使用示例数据（4 人）';
+  loadMatrix(demo);
+};
+
+// ---------------- 列勾选 ----------------
+function renderCols(){
+  const box = document.getElementById('cols');
+  box.innerHTML='';
+  if(!state.headers.length){ box.innerHTML='<div class="small">导入表格后出现列的勾选。</div>'; return; }
+  state.headers.forEach((h,i)=>{
+    const lab=document.createElement('label');
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=state.picked.includes(i);
+    cb.onchange=()=>{
+      if(cb.checked){ state.picked.push(i); }
+      else { state.picked = state.picked.filter(k=>k!==i); }
+      state.picked.sort((a,b)=>a-b);
+      render();
+    };
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(h||`第${i+1}列`));
+    box.appendChild(lab);
+  });
+}
+
+// ---------------- 文字宽度估算（宋体：中文 1em，ASCII 0.5em） ----------------
+function emLen(s){
+  let n=0;
+  for(const ch of String(s)){
+    n += /[\x00-\xff]/.test(ch) ? 0.5 : 1;
+  }
+  return n;
+}
+
+// ---------------- 渲染 ----------------
+function render(){
+  const pagesEl = document.getElementById('pages');
+  pagesEl.innerHTML='';
+  const picked = state.picked.length? state.picked : state.headers.map((_,i)=>i);
+  const showHead = document.getElementById('showHead').checked;
+  const fsVal    = parseFloat(document.getElementById('fs').value)||9;
+  const tfsVal   = parseFloat(document.getElementById('tfs').value)||12;
+  const boldW    = parseFloat(document.getElementById('bold').value)||0;
+  const allBold  = document.getElementById('allBold').checked;
+
+  // 列宽权重
+  const cols = picked.map(i=>({idx:i, head:state.headers[i], vals:state.rows.map(r=>r[i]||'')}));
+  cols.forEach(c=>{
+    let m = emLen(c.head);
+    c.vals.forEach(v=>m=Math.max(m,emLen(v)));
+    c.w = Math.max(2, Math.min(m, 26));
+  });
+  const sumW = cols.reduce((a,c)=>a+c.w,0) || 1;
+  const gapTotal = GAP * Math.max(0, cols.length-1);
+  const contentPt = CONTENT_W * 72/25.4;               // mm -> pt
+  const avail = contentPt - gapTotal;
+  const fr = cols.map(c=>`${(c.w/sumW*100).toFixed(3)}fr`).join(' ');
+
+  const rows = state.rows;
+  const headRows = showHead?1:0;
+
+  const titleTxt = document.getElementById('title').value.trim();
+  const subTxt   = document.getElementById('subtitle').value.replace(/\r/g,'').split('\n');
+  const listTxt  = document.getElementById('listline').value.trim();
+  const orgTxt   = document.getElementById('org').value.trim();
+  const dateTxt  = document.getElementById('date').value.trim();
+
+  const boldCss = allBold ? `font-weight:700;-webkit-text-stroke:${boldW}pt currentColor;` : '';
+
+  // 纵向位置按副标题行数往下顺延，避免和名单行、表格打架
+  const LINE_H = fsVal * 1.48;
+  const subLines = subTxt.filter((s,i)=> i===0 || true);
+  const subTop = 79.6;
+  const listTop = subTop + LINE_H * subTxt.length;
+  const tableTop = Math.max(116.7, listTop + LINE_H + 2.5);
+  const perPage = Math.max(1, Math.floor((BOTTOM_LIMIT - tableTop) / ROW_PITCH) - headRows);
+  const totalPages = Math.max(1, Math.ceil(rows.length/perPage) || 1);
+
+  for(let p=0;p<totalPages;p++){
+    const page = document.createElement('div');
+    page.className='page';
+
+    if(titleTxt){
+      const t=document.createElement('div'); t.className='ttl';
+      t.style.cssText+=`font-size:${tfsVal}pt;line-height:${tfsVal}pt;${boldCss}`;
+      t.textContent=titleTxt; page.appendChild(t);
+    }
+    if(subTxt.length && subTxt.join('').trim()!==''){
+      subTxt.slice(0,3).forEach((line,i)=>{
+        const d=document.createElement('div');
+        d.className='sub';
+        d.style.cssText+=`top:${subTop + i*LINE_H}pt;font-size:${fsVal}pt;line-height:${LINE_H}pt;${boldCss}`;
+        if(i===0) d.style.textIndent=`${fsVal}pt`;
+        d.textContent=line; page.appendChild(d);
+      });
+    }
+    if(listTxt){
+      const d=document.createElement('div'); d.className='sub';
+      d.style.cssText+=`top:${listTop}pt;font-size:${fsVal}pt;line-height:${LINE_H}pt;text-indent:${fsVal}pt;${boldCss}`;
+      d.textContent=listTxt; page.appendChild(d);
+    }
+
+    const tbl=document.createElement('div'); tbl.className='tbl';
+    tbl.style.top = `${tableTop}pt`;
+    const inner=document.createElement('div');
+    inner.style.cssText=`display:grid;grid-template-columns:${fr};column-gap:${GAP}pt;`;
+
+    if(showHead){
+      cols.forEach(c=>{
+        const cell=document.createElement('div');
+        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${fsVal}pt;font-weight:700;-webkit-text-stroke:${boldW}pt currentColor;`;
+        cell.textContent=c.head; inner.appendChild(cell);
+      });
+    }
+    const start = p*perPage, end = Math.min(rows.length, start+perPage);
+    for(let i=start;i<end;i++){
+      cols.forEach(c=>{
+        const cell=document.createElement('div');
+        const txt = rows[i][c.idx] || '';
+        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${fsVal}pt;white-space:nowrap;overflow:hidden;${boldCss}`;
+        cell.textContent=txt; inner.appendChild(cell);
+      });
+    }
+    tbl.appendChild(inner); page.appendChild(tbl);
+
+    if(orgTxt){
+      const d=document.createElement('div'); d.className='foot f1';
+      d.style.cssText+=`font-size:${fsVal}pt;${boldCss}`;
+      d.textContent=orgTxt; page.appendChild(d);
+    }
+    if(dateTxt){
+      const d=document.createElement('div'); d.className='foot f2';
+      d.style.cssText+=`font-size:${fsVal}pt;${boldCss}`;
+      d.textContent=dateTxt; page.appendChild(d);
+    }
+    pagesEl.appendChild(page);
+  }
+  document.getElementById('pageInfo').textContent =
+    `共 ${totalPages} 页 · 每页 ${perPage} 行 · 数据 ${rows.length} 条`;
+  applyZoom();
+}
+
+// ---------------- 联动 ----------------
+['showHead','fs','tfs','bold','allBold','title','subtitle','listline','org','date'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('input', render);
+  el.addEventListener('change', render);
+});
+['headRow','dataRow'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('input', rebuildFromRaw);
+  el.addEventListener('change', rebuildFromRaw);
+});
+document.getElementById('print').onclick = ()=>window.print();
+
+// 默认载入示例，方便直接看效果
+document.getElementById('demo').click();
+</script>
+
+<script src="vendor/xlsx.full.min.js"></script>
+</body>
+</html>
