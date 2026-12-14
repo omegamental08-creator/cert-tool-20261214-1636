@@ -329,7 +329,12 @@ function render(){
   const orgTxt   = document.getElementById('org').value.trim();
   const dateTxt  = document.getElementById('date').value.trim();
 
-  const boldCss = allBold ? `font-weight:700;-webkit-text-stroke:${boldW}pt currentColor;` : '';
+  // 加粗用 text-shadow 加厚笔画：-webkit-text-stroke 在 0.0x pt 这种亚像素宽度下
+  // 浏览器光栅化会时有时无（表现为只有几行字变粗），text-shadow 则稳定一致
+  const SH = Math.max(0, boldW * 12).toFixed(2);
+  const boldCss = allBold
+    ? `font-weight:700;text-shadow:${SH}px 0 0 currentColor,-${SH}px 0 0 currentColor,0 ${SH}px 0 0 currentColor,0 -${SH}px 0 0 currentColor;`
+    : '';
 
   // 纵向位置按副标题行数往下顺延，避免和名单行、表格打架
   const LINE_H = fsVal * 1.48;
@@ -373,7 +378,7 @@ function render(){
       cols.forEach(c=>{
         const cell=document.createElement('div');
         const cfs = Math.max(6, Math.min(fsVal, (colPt[cols.indexOf(c)] - 2) / Math.max(1, emLen(c.head))));
-        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${cfs.toFixed(1)}pt;font-weight:700;-webkit-text-stroke:${boldW}pt currentColor;`;
+        cell.style.cssText=`height:${ROW_PITCH}pt;line-height:${ROW_PITCH}pt;text-align:center;font-size:${cfs.toFixed(1)}pt;${boldCss}`;
         cell.textContent=c.head; inner.appendChild(cell);
       });
     }
